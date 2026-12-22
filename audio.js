@@ -4,14 +4,17 @@ import {clamp} from './flight.js';
 
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 // A minor, i–VI–III–VII: Am · F · C · G
-const CHORDS=[[57,60,64],[53,57,60],[55,60,64],[55,59,62]];
-const ROOTS=[45,41,48,43];
-// Lead line for the last horizon, one entry per 16th step over 4 bars (-1 = rest).
-const LEAD=(()=>{const s=new Array(64).fill(-1);const put=(bar,step,n)=>s[bar*16+step]=n;
+// The B section lifts to F · G · Am · E before returning, so 90 seconds never sits on one loop.
+const CHORDS=[[57,60,64],[53,57,60],[55,60,64],[55,59,62],[53,57,60],[55,59,62],[57,60,64],[56,59,64]];
+const ROOTS=[45,41,48,43,41,43,45,40];
+// Lead line for the boss fight, one entry per 16th step over 8 bars (-1 = rest).
+const LEAD=(()=>{const s=new Array(128).fill(-1);const put=(bar,step,n)=>s[bar*16+step]=n;
  put(0,0,69);put(0,4,72);put(0,6,76);put(0,10,74);put(0,12,72);
  put(1,0,72);put(1,4,69);put(1,6,72);put(1,8,77);put(1,12,76);
  put(2,0,76);put(2,4,79);put(2,8,76);put(2,10,72);put(2,12,74);
- put(3,0,74);put(3,4,71);put(3,8,74);put(3,10,79);put(3,14,76);return s;})();
+ put(3,0,74);put(3,4,71);put(3,8,74);put(3,10,79);put(3,14,76);
+ put(4,0,77);put(4,4,81);put(4,8,79);put(4,12,77);put(5,0,79);put(5,4,83);put(5,8,81);put(5,12,79);
+ put(6,0,81);put(6,6,79);put(6,8,76);put(6,12,72);put(7,0,71);put(7,4,76);put(7,8,80);put(7,12,83);return s;})();
 const PENTA=[0,3,5,7,10];
 
 export class SoundEngine{
@@ -27,7 +30,10 @@ export class SoundEngine{
    const comp=c.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=10;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.2;
    this.master.connect(this.muffle);this.muffle.connect(comp);comp.connect(c.destination);
    this.sfx=c.createGain();this.sfx.gain.value=.9;this.sfx.connect(this.master);
-   this.music=c.createGain();this.music.gain.value=.42;this.music.connect(this.master);
+   this.music=c.createGain();this.music.gain.value=0;this.music.connect(this.master);
+   // Sustained parts breathe under the kick; loud impacts duck the whole score.
+   this.pads=c.createGain();this.pads.connect(this.music);
+   const dl=c.createDelay(1),fb=c.createGain(),dg=c.createGain();dl.delayTime.value=.352;fb.gain.value=.34;dg.gain.value=.3;this.echo=c.createGain();this.echo.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(dg);dg.connect(this.music);
    this.engineBus=c.createGain();this.engineBus.gain.value=1;this.engineBus.connect(this.master);
    // Short generated hall for chimes, stingers and the lead.
    this.reverb=c.createConvolver();const len=c.sampleRate*2.2,ir=c.createBuffer(2,len,c.sampleRate);
@@ -70,6 +76,9 @@ export class SoundEngine{
   this.windGain.gain.setTargetAtTime(k*(.02+thrust*.03+load*.025+speed*.012)*cp,t,.25);this.windFilter.frequency.setTargetAtTime((cockpit?600:950)+thrust*900+load*300,t,.3);
   this.roarGain.gain.setTargetAtTime(k*thrust*.055*cp,t,.12);this.roarFilter.frequency.setTargetAtTime(260+thrust*520,t,.15);
  }
+ duck(depth=.45,time=.5){if(!this.ctx)return;const g=this.music.gain,t=this.now;g.cancelScheduledValues(t);g.setTargetAtTime(this.mix*(1-depth),t,.015);g.setTargetAtTime(this.mix,t+.12,time/2);}
+ // The title theme is sparse, so it gets more gain than the full combat arrangement.
+ get mix(){return this.level===0?1.05:.52;}
  silenceEngine(){if(!this.ctx)return;for(const g of [this.eGain,this.whineGain,this.windGain,this.roarGain]){g.gain.cancelScheduledValues(this.now);g.gain.setTargetAtTime(0,this.now,.05);}}
 
  // ---------- building blocks ----------
@@ -106,7 +115,7 @@ export class SoundEngine{
   this.osc('sine',180,t,.3,.12,{to:70});}
  missileLaunch(pan=0,vol=1){if(!this.ok())return;const t=this.now;this.noiseHit(t,1.1,.16*vol,{freq:300,to:1400,q:1.5,pan,attack:.2});this.osc('sawtooth',90,t,.9,.03*vol,{to:180,filter:600,pan});}
  lock(pan=0,urgent=false){if(!this.ok())return;const t=this.now;this.osc('square',urgent?1480:1180,t,.1,.13,{pan,filter:4500});if(urgent)this.osc('square',1480,t+.11,.1,.11,{pan,filter:4500});}
- explosion(vol=1,pan=0,big=false){if(!this.ok())return;const t=this.now,d=big?2.4:1.3;vol=clamp(vol,0,1.2);
+ explosion(vol=1,pan=0,big=false){if(!this.ok())return;if(vol>.45)this.duck(big?.7:.35,big?1.4:.5);const t=this.now,d=big?2.4:1.3;vol=clamp(vol,0,1.2);
   this.noiseHit(t,d,.5*vol,{type:'lowpass',freq:big?5000:3200,to:120,q:.7,pan,wet:.35,attack:.004});
   this.osc('sine',big?110:140,t,d*.6,.55*vol,{to:28,pan});
   this.noiseHit(t,.12,.25*vol,{type:'highpass',freq:3000,pan});
@@ -130,29 +139,43 @@ export class SoundEngine{
  defeat(){if(!this.ok())return;const t=this.now;[64,60,57,52].forEach((n,i)=>this.osc('sawtooth',mtof(n),t+.3+i*.32,.9,.04,{filter:1100,wet:.6,detune:-8}));this.osc('sine',45,t+.3,2.4,.18,{attack:.4});}
  newRecord(){if(!this.ok())return;const t=this.now;[76,79,83,88].forEach((n,i)=>this.osc('triangle',mtof(n),t+i*.07,.4,.05,{wet:.6}));}
 
+ // Weapon lock: pitch climbs with progress, then a solid tone on acquisition.
+ lockTick(p){if(!this.ok())return;this.osc('sine',900+p*900,this.now,.05,.09,{});}
+ locked(){if(!this.ok())return;const t=this.now;this.osc('square',2100,t,.16,.1,{filter:5200});this.osc('square',2100,t+.18,.16,.1,{filter:5200});}
+ fire(){if(!this.ok())return;const t=this.now;this.noiseHit(t,.9,.42,{freq:2600,to:380,q:.7,attack:.01,wet:.25});this.osc('sine',150,t,.35,.3,{to:45});this.noiseHit(t,.08,.25,{type:'highpass',freq:3500});}
+ roll(dir=1){if(!this.ok())return;const t=this.now;this.noiseHit(t,.5,.42,{freq:300,to:2200,q:1.4,pan:dir*.6,attack:.12});this.noiseHit(t+.2,.4,.25,{freq:1600,to:300,q:1.2,pan:-dir*.4,attack:.08});}
+ evade(){if(!this.ok())return;const t=this.now;this.osc('sine',mtof(76),t,.7,.07,{wet:.8});this.osc('sine',mtof(83),t+.05,.8,.06,{wet:.8});this.closeCall(0);}
+ flyby(pan=0){if(!this.ok())return;const t=this.now;this.duck(.4,1);this.noiseHit(t,1.7,.6,{type:'lowpass',freq:3200,to:180,pan,attack:.35,wet:.3});this.osc('sawtooth',210,t,1.5,.1,{to:70,filter:900,pan,attack:.3});}
+ radio(){if(!this.ok())return;const t=this.now;this.noiseHit(t,.07,.2,{freq:2400,q:1.5});this.osc('sine',1450,t+.05,.05,.07,{});for(let i=0;i<5;i++)this.noiseHit(t+.13+i*.085+Math.random()*.03,.06,.09,{freq:900+Math.random()*900,q:6});}
+ alarm(){if(!this.ok())return;const t=this.now;for(let i=0;i<3;i++){this.osc('sawtooth',330,t+i*.55,.42,.08,{to:495,filter:1500,wet:.4,attack:.05});this.osc('square',165,t+i*.55,.42,.05,{to:247,filter:900,attack:.05});}}
+ medal(){if(!this.ok())return;const t=this.now;[81,88].forEach((n,i)=>this.osc('triangle',mtof(n),t+i*.09,.5,.12,{wet:.7}));}
+
  // ---------- adaptive music ----------
- startMusic(level=0,bpm=118){if(!this.ctx)return;this.level=level;this.bpm=bpm;if(this.musicOn)return;this.musicOn=true;this.step=0;this.nextTime=this.now+.08;this.music.gain.cancelScheduledValues(this.now);this.music.gain.setTargetAtTime(.42,this.now,.3);this.timer=setInterval(()=>this.schedule(),25);}
+ startMusic(level=0,bpm=118){if(!this.ctx)return;this.level=level;this.bpm=bpm;if(this.musicOn)return;this.musicOn=true;this.step=0;this.nextTime=this.now+.08;this.music.gain.cancelScheduledValues(this.now);this.music.gain.setTargetAtTime(this.mix,this.now,.3);this.timer=setInterval(()=>this.schedule(),25);}
  stopMusic(fade=.4){if(!this.ctx||!this.musicOn)return;this.musicOn=false;clearInterval(this.timer);this.timer=null;this.music.gain.setTargetAtTime(0,this.now,fade/3);}
- setLevel(level,bpm){this.level=level;if(bpm)this.bpm=bpm;}
+ setLevel(level,bpm){if(level!==this.level&&this.musicOn){this.level=level;this.music.gain.setTargetAtTime(this.mix,this.now,.4);}this.level=level;if(bpm)this.bpm=bpm;}
  schedule(){
   if(!this.ctx||this.ctx.state!=='running'||!this.enabled)return;
   // Catch up gracefully after a stall instead of machine-gunning old notes.
   if(this.nextTime<this.now-.2)this.nextTime=this.now+.05;
-  while(this.nextTime<this.now+.14){this.playStep(this.step,this.nextTime);this.nextTime+=60/this.bpm/4;this.step=(this.step+1)%64;}
+  while(this.nextTime<this.now+.14){this.playStep(this.step,this.nextTime);this.nextTime+=60/this.bpm/4;this.step=(this.step+1)%128;}
  }
  playStep(step,t){
-  const L=this.level,bar=Math.floor(step/16)%4,s=step%16,chord=CHORDS[bar],root=ROOTS[bar],m=this.music,sixteenth=60/this.bpm/4;
-  if(s===0){chord.forEach(n=>{this.osc('sawtooth',mtof(n),t,sixteenth*16,L?.02:.034,{dest:m,filter:L>=2?1500:900,attack:.25,detune:(Math.random()-.5)*16,wet:.5});});
-   this.osc('triangle',mtof(root+12),t,sixteenth*16,L?.03:.05,{dest:m,attack:.3});}
+  const L=this.level,bar=Math.floor(step/16)%8,s=step%16,chord=CHORDS[bar],root=ROOTS[bar],m=this.music,sixteenth=60/this.bpm/4;
+  if(s===0){chord.forEach(n=>{this.osc('sawtooth',mtof(n),t,sixteenth*16,L?.02:.034,{dest:this.pads,filter:L>=2?1500:900,attack:.25,detune:(Math.random()-.5)*16,wet:.5});});
+   this.osc('triangle',mtof(root+12),t,sixteenth*16,L?.03:.05,{dest:this.pads,attack:.3});}
   // Arpeggio: 8ths when calm, 16ths once things heat up.
-  if(L>=2||s%2===0){const idx=(s>>(L>=2?0:1))%4,n=idx===3?chord[0]+12:chord[idx];this.osc(L>=1?'square':'triangle',mtof(n+12),t,sixteenth*1.6,L>=1?.018:.04,{dest:m,filter:L>=2?3600:2200,wet:.3});}
+  if(L>=2||s%2===0){const idx=(s>>(L>=2?0:1))%4,n=idx===3?chord[0]+12:chord[idx];this.osc(L>=1?'square':'triangle',mtof(n+12),t,sixteenth*1.6,L>=1?.018:.04,{dest:m,filter:L>=2?3600:2200,wet:.3});if(s%4===2)this.osc('triangle',mtof(n+12),t,sixteenth*1.4,.016,{dest:this.echo});}
   if(L>=1){
-   if(s%4===0){this.osc('sine',150,t,.32,.42,{dest:m,to:42,attack:.002});this.noiseHit(t,.02,.08,{type:'highpass',freq:3000,dest:m});}
+   if(s%4===0){this.osc('sine',150,t,.32,.42,{dest:m,to:42,attack:.002});this.noiseHit(t,.02,.08,{type:'highpass',freq:3000,dest:m});const g=this.pads.gain;g.setValueAtTime(.35,t);g.linearRampToValueAtTime(1,t+sixteenth*3.2);}
    if(s%2===0){const oct=(s%4===2)?12:0;this.osc('sawtooth',mtof(root+oct),t,sixteenth*1.8,.07,{dest:m,filter:L>=2?720:520,q:5});}
    if(L>=2?true:s%4===2)this.noiseHit(t,s%4===2?.06:.03,s%4===2?.05:.025,{type:'highpass',freq:8000,dest:m});
   }
   if(L>=2&&(s===4||s===12)){this.noiseHit(t,.22,.16,{freq:1800,q:.8,dest:m,wet:.4});this.osc('triangle',190,t,.12,.12,{dest:m,to:130});}
   if(L>=2){const n=LEAD[step];if(n>0){this.osc('square',mtof(n),t,sixteenth*3.2,.026,{dest:m,filter:2600,wet:.5});this.osc('sawtooth',mtof(n),t,sixteenth*3.2,.018,{dest:m,filter:2200,detune:9,wet:.5});}}
+  // Every eighth bar rolls into the next section.
+  if(L>=1&&bar===7&&s>=10)this.noiseHit(t,.14,.07+s*.006,{freq:1500+s*60,q:.8,dest:m,wet:.3});
+  if(L>=1&&step===0)this.noiseHit(t,1.8,.10,{type:'highpass',freq:5200,dest:m,wet:.4});
   if(L>=3&&s%8===4)this.noiseHit(t,.35,.04,{freq:2000+s*200,to:7000,q:3,dest:m});
  }
 }
