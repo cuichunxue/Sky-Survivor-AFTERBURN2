@@ -112,7 +112,8 @@ h2{font-size:28px;line-height:1.35;margin:4px 0 20px;text-wrap:balance}
 @media(pointer:coarse){.keys{display:none!important}.touch{display:block}}
 @media(min-width:900px) and (pointer:fine){#stick{opacity:.35;transform:scale(.7);transform-origin:left bottom}.actions{transform:scale(.8);transform-origin:right bottom}}
 /* Portrait phones */
-@media(max-width:700px){
+@media(max-width:700px) and (orientation:portrait){
+ .guiding #callouts{opacity:0}
  :root{--pad:max(16px,env(safe-area-inset-left));--padr:max(16px,env(safe-area-inset-right))}
  #intro{background:linear-gradient(0deg,#03080fe0 20%,#03080f66 52%,transparent 68%)}.introcopy{top:auto;bottom:max(34px,env(safe-area-inset-bottom));transform:none}
  h1{font-size:min(25vw,120px);line-height:.86}h1 span{display:block;width:max-content}.primary{width:100%}#timer{font-size:38px}.progress{width:118px}
@@ -134,3 +135,5 @@ h2{font-size:28px;line-height:1.35;margin:4px 0 20px;text-wrap:balance}
  #result .panel{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;width:min(92vw,720px);align-items:center;margin:auto}#result{background:#03080fb8}#breakdown{grid-area:1/2/3/3}#medals{grid-column:1}#nextGoal{grid-column:2;margin:0}#result .hint{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}.callout,#banner.show,#countdown.tick{animation-duration:1.8s!important;animation-name:hold!important}@keyframes hold{0%,85%{opacity:1}100%{opacity:0}}}
+/* Very short windows: keep the launch button on screen before anything else */
+@media(max-height:345px){.introcopy{top:52%}h1{font-size:44px}.introcopy .eyebrow,.introcopy .controls{display:none!important}.tag{margin-bottom:8px}.primary{padding:10px 26px}.audiochoice{margin:8px 0 0}.guiding #say{opacity:0}}

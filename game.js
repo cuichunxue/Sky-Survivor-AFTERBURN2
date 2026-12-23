@@ -176,7 +176,7 @@ function killEnemy(e){
  if(e===boss){
   boss=null;stats.boss=true;ui.bossBar.hidden=true;score+=10000;stats.parts['空母']=(stats.parts['空母']||0)+10000;callout('空母撃沈 +10000','kill');combo++;comboTimer=6;remnants=2.6;slow(1.5);if(!subtle)cine=2.2;cineTarget.copy(p);explode(p,1.6,true,false,velocity.z*.85);for(let i=0;i<9;i++)chain.push({t:.09+i*.11,p:p.clone().add(new V(spread(80),spread(12)-i*2,spread(20))),s:i===8?2.6:.9+random()*.8,big:i===8});for(let i=0;i<8;i++)debris(p,velocity);
   for(const m of missiles)if(!m.diverted){m.diverted=true;m.life=.3+random()*.6;}say('ヴァルチャー、轟沈！ 信じられん、やったぞ！',{prio:8,hold:4});banner('VULTURE DOWN','','win');vibrate([60,40,60,40,220]);
- }else{explode(p,1.5,false,false,velocity.z*.85);for(let i=0;i<4;i++)debris(p,velocity);if(e.kind==='drone'){stats.drone=true;award(300,'標的命中','kill','撃墜');say('命中。照準に重ね続ければ、あとは機体が撃つ。',{prio:2});}else{stats.kills++;award(800,'撃墜','kill');slow(.22);if(stats.kills===1)say('一機撃墜！ その調子だ。',{prio:2});}}
+ }else{explode(p,1.5,false,false,velocity.z*.85);for(let i=0;i<4;i++)debris(p,velocity);if(e.kind==='drone'){stats.drone=true;award(300,'標的命中','kill','撃墜');say('命中。照準に重ね続ければ、あとは機体が撃つ。',{prio:2});}else{stats.kills++;if(!best.learned){best.learned=true;save(STORE,best);}award(800,'撃墜','kill');slow(.22);if(stats.kills===1)say('一機撃墜！ その調子だ。',{prio:2});}}
 }
 function updateEnemies(dt){
  for(let i=enemies.length-1;i>=0;i--){
@@ -255,7 +255,7 @@ function coach(inX,inY,dt){
  ui.stick.classList.toggle('guided',s===0&&stats.steer<.35);ui.boost.classList.toggle('guided',s===1&&stats.boost<.4);if(s===coach.last)return;coach.last=s;
  if(s===0)say(coarse?'左のスティックで旋回と上昇。青いリングをくぐれ。':'WASDか矢印キーで旋回と上昇。青いリングをくぐれ。',{prio:2,hold:2.8});
  if(s===1)say(coarse?'右の「加速」を長押し。海面すれすれなら低空ボーナスだ。':'Shiftで加速。海面すれすれなら低空ボーナスだ。',{prio:2,hold:3.2});
- if(s===2)say('標的機を出した。正面の照準に重ね続けろ。自動で発射する。',{prio:2,hold:4.5});
+ if(s===2)say('標的機を出した。丸い照準に重ね続けろ。ミサイルは自動で出る。',{prio:2,hold:4.5});
 }
 function simulate(dt){
  elapsed=Math.min(LENGTH,elapsed+dt);oldPlayer.copy(jet.position);setPhase();
@@ -282,7 +282,7 @@ function simulate(dt){
    r.visible=false;}
   if(r.position.z>jet.position.z+120)placeRing(r,r.position.z-RINGS*(phase===2?620:RING_GAP));
  }
- while(waveIndex<WAVES.length&&elapsed>=WAVES[waveIndex][0]){const k=WAVES[waveIndex++][1];if(k==='pair'){spawnEnemy('fighter',-1);spawnEnemy('fighter',1);say(waveIndex<3?'敵機、頭上を抜けた！ 背後を取って照準に捉えろ！':'新手が二機、来るぞ！',{prio:3});}else if(k==='boss'){spawnEnemy('boss');bossSeen=true;ui.bossBar.hidden=false;ui.bossHp.style.transform='';say('なんだ、あの影は……空中空母だ！ 赤い炉心を狙え！',{prio:6,hold:4.6});}else spawnEnemy(k==='drone'?'drone':'fighter');}
+ while(waveIndex<WAVES.length&&elapsed>=WAVES[waveIndex][0]){const k=WAVES[waveIndex++][1];if(k==='pair'){spawnEnemy('fighter',-1);spawnEnemy('fighter',1);say(waveIndex<3?'敵機、頭上を抜けた！ 丸い照準に重ねれば自動で撃つ！':'新手が二機、来るぞ！',{prio:3});}else if(k==='boss'){spawnEnemy('boss');bossSeen=true;ui.bossBar.hidden=false;ui.bossHp.style.transform='';say('なんだ、あの影は……空中空母だ！ 赤い炉心を狙え！',{prio:6,hold:4.6});}else spawnEnemy(k==='drone'?'drone':'fighter');}
  if(remnants>0&&(remnants-=dt)<=0&&elapsed<LENGTH-8){spawnEnemy('fighter',-1);spawnEnemy('fighter',1);say('残党が二機、向かってくる！ 仕上げだ！',{prio:7});}
  spawnClock-=dt;if(spawnClock<=0&&elapsed<LENGTH-3){spawnTail();spawnClock=phase===1?4.6:phase===2?6:5.8;}
  updateEnemies(dt);updateLock(dt);updateShots(dt);const closest=updateMissiles(dt);updateFlares(dt);if(mode!=='play')return;
@@ -353,8 +353,20 @@ function project(pos,m=46){
  let dx=x-cx,dy=y-cy;if(behind&&Math.hypot(dx,dy)<ovH*.2){dy=Math.max(Math.abs(dy),1)*4;}const k=Math.min((cx-m)/Math.max(Math.abs(dx),1e-3),(bottom-cy)/Math.max(Math.abs(dy),1e-3));return {on:false,x:cx+dx*k,y:cy+dy*k,a:Math.atan2(dy,dx)};
 }
 function arrow(q,color,label,s=12){ov.save();ov.translate(q.x,q.y);ov.rotate(q.a);ov.fillStyle=color;ov.beginPath();ov.moveTo(s,0);ov.lineTo(-s*.6,s*.8);ov.lineTo(-s*.25,0);ov.lineTo(-s*.6,-s*.8);ov.fill();ov.restore();if(label){ov.fillStyle=color;ov.fillText(label,q.x-Math.cos(q.a)*28,q.y-Math.sin(q.a)*24+4);}}
+// Teaches the auto-fire: line up, hold, fired. Shown on every practice drone, and in combat until the first fighter kill.
+let guiding=false;
+function drawAimGuide(g,R){
+ let foe=lockTarget;if(!foe){let b=1e9;for(const e of enemies){if(e.leaving||e.relZ>-90)continue;const p=e.mesh.position,a=Math.hypot(p.x-jet.position.x,p.y-jet.position.y)/-e.relZ;if(a<b){b=a;foe=e;}}}
+ const fired=shots.some(s=>s.t<.9),on=g.on&&(foe||fired)&&(!best.learned||foe?.kind==='drone'||fired&&elapsed<PHASE_AT[1]);
+ if(on!==guiding){guiding=on;ui.hud.classList.toggle('guiding',on);}if(!on)return;
+ const text=fired?'自動発射！':lockTarget?'そのまま重ねる！':'敵を丸に重ねる',color=fired?'#ffce6b':lockTarget?'#ff8a5c':'#ffffff',size=ovW<700?20:24;
+ if(!fired&&!lockTarget){const q=project(aimPoint(foe,t2)),a=Math.atan2(q.y-g.y,q.x-g.x);ov.strokeStyle='#ffce6b';ov.lineWidth=5;ov.lineCap='round';ov.lineJoin='round';
+  for(let i=0;i<3;i++){const d=R+16+i*15;ov.globalAlpha=subtle?1:.6+.4*Math.max(0,Math.sin(worldTime*8-i*1.1));ov.save();ov.translate(g.x+Math.cos(a)*d,g.y+Math.sin(a)*d);ov.rotate(a);ov.beginPath();ov.moveTo(-6,-10);ov.lineTo(4,0);ov.lineTo(-6,10);ov.stroke();ov.restore();}ov.globalAlpha=1;ov.lineCap='butt';ov.lineJoin='miter';}
+ ov.save();ov.font=`800 ${size}px -apple-system,"Hiragino Sans","Noto Sans JP",Arial,sans-serif`;const w=ov.measureText(text).width+32,h=size+18,x=clamp(g.x,w/2+8,ovW-w/2-8),y=g.y-R-(ovH<520?12:64)-h/2;
+ ov.shadowBlur=0;ov.fillStyle='#050b12d9';ov.fillRect(x-w/2,y-h/2,w,h);if(lockTarget&&!fired){ov.fillStyle='#ff6a38';ov.fillRect(x-w/2,y+h/2-4,w*lock,4);}ov.fillStyle=color;ov.textBaseline='middle';ov.fillText(text,x,y);ov.restore();
+}
 function drawOverlay(){
- ov.setTransform(ovS,0,0,ovS,0,0);if(ovDirty){ov.clearRect(0,0,ovW,ovH);ovDirty=false;}if(mode!=='play'||launch>0||cine>0)return;ovDirty=true;ov.font='700 13px -apple-system,"Hiragino Sans","Noto Sans JP",Arial,sans-serif';ov.textAlign='center';ov.shadowColor='#000a';ov.shadowBlur=4;
+ ov.setTransform(ovS,0,0,ovS,0,0);if(ovDirty){ov.clearRect(0,0,ovW,ovH);ovDirty=false;}if(mode!=='play'||launch>0||cine>0){if(guiding){guiding=false;ui.hud.classList.remove('guiding');}return;}ovDirty=true;ov.font='700 13px -apple-system,"Hiragino Sans","Noto Sans JP",Arial,sans-serif';ov.textAlign='center';ov.shadowColor='#000a';ov.shadowBlur=4;
  // Gun line: where the nose points at engagement range. Put this on a target to lock.
  const g=project(t2.copy(jet.position).add(t1.set(0,0,-215))),R=Math.min(ovW,ovH)*.052+10,foe=enemies.some(e=>!e.leaving&&e.relZ<-60);
  if(g.on){ov.strokeStyle=lockTarget?'#ff6a38':'#e9fff8';ov.globalAlpha=foe?1:.5;ov.lineWidth=2;ov.beginPath();for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;ov.moveTo(g.x+Math.cos(a-.42)*R,g.y+Math.sin(a-.42)*R);ov.arc(g.x,g.y,R,a-.42,a+.42);}ov.moveTo(g.x+2,g.y);ov.arc(g.x,g.y,2,0,TAU);ov.stroke();ov.globalAlpha=1;}
@@ -362,6 +374,7 @@ function drawOverlay(){
  if(next){const q=project(next.position);if(!q.on)arrow(q,next.userData.gold?'#ffce6b':'#7ff5e2','',11);}
  for(const e of enemies){if(e.relZ>-60||e.leaving)continue;const q=project(aimPoint(e,t2)),d=Math.round(-e.relZ),on=e===lockTarget;if(!q.on){arrow(q,'#ff6a38',`${d}m`,14);continue;}const s=on?lerp(34,17,lock):22;ov.strokeStyle='#ff6a38';ov.lineWidth=on?3:2;ov.beginPath();for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ov.moveTo(q.x+a*s,q.y+b*s*.45);ov.lineTo(q.x+a*s,q.y+b*s);ov.lineTo(q.x+a*s*.45,q.y+b*s);}ov.stroke();
   if(on){ov.beginPath();ov.arc(q.x,q.y,s+9,-Math.PI/2,-Math.PI/2+TAU*lock);ov.stroke();}else if(g.on&&Math.hypot(q.x-g.x,q.y-g.y)>R){ov.globalAlpha=.55;ov.setLineDash([4,6]);ov.lineWidth=1.5;const a=Math.atan2(q.y-g.y,q.x-g.x);ov.beginPath();ov.moveTo(g.x+Math.cos(a)*R,g.y+Math.sin(a)*R);ov.lineTo(q.x-Math.cos(a)*s*1.4,q.y-Math.sin(a)*s*1.4);ov.stroke();ov.setLineDash([]);ov.globalAlpha=1;}}
+ drawAimGuide(g,R);
  for(const m of missiles){if(m.diverted||m.done)continue;const p=m.mesh.position,d=p.distanceTo(jet.position);if(d>900)continue;const hot=d<150,c=hot&&(worldTime*10|0)%2?'#ffffff':'#ff3d24',q=project(p);if(q.on){const s=clamp(1500/(d+30),7,22);ov.strokeStyle=c;ov.lineWidth=2.5;ov.beginPath();ov.moveTo(q.x,q.y-s);ov.lineTo(q.x+s,q.y);ov.lineTo(q.x,q.y+s);ov.lineTo(q.x-s,q.y);ov.closePath();ov.stroke();}else arrow(q,c,`${d|0}m`,hot?19:14);}
  ov.shadowBlur=0;
 }
